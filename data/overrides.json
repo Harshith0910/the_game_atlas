@@ -1,0 +1,15 @@
+{
+  "_comment": "Optional hand-curated overrides applied during sync-games.js. Keys are IGDB game slugs.",
+  "steam_app_id": {
+    "example-game-slug": 0
+  },
+  "playtime_hours": {
+    "example-game-slug": {
+      "main": null,
+      "completion": null
+    }
+  },
+  "force_include": [],
+  "force_exclude": [],
+  "force_galaxy_featured": []
+}

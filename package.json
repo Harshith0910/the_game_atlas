@@ -1,0 +1,23 @@
+{
+  "name": "game-atlas",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Game Atlas (Phase 2): Zero-dependency Node.js + SQLite API server for PC single-player & story-driven games (2000\u2013present) with lazy Steam, Metacritic, OpenCritic, and optional Gemini caching.",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node --no-warnings=ExperimentalWarning server.js",
+    "dev": "node --watch --no-warnings=ExperimentalWarning server.js",
+    "test:api": "node --no-warnings=ExperimentalWarning scripts/test-api.js",
+    "audit": "node --no-warnings=ExperimentalWarning scripts/audit-db.js",
+    "init-db": "node --no-warnings=ExperimentalWarning scripts/init-db.js",
+    "verify": "node --no-warnings=ExperimentalWarning scripts/verify-db.js",
+    "check-keys": "node --no-warnings=ExperimentalWarning scripts/check-keys.js",
+    "sync:test": "node --no-warnings=ExperimentalWarning scripts/sync-games.js --limit 500 --min-ratings 25",
+    "sync:full": "node --no-warnings=ExperimentalWarning scripts/sync-games.js --min-ratings 5",
+    "sync:all": "node --no-warnings=ExperimentalWarning scripts/sync-games.js --min-ratings 0",
+    "sync:update": "node --no-warnings=ExperimentalWarning scripts/sync-games.js --since-last --min-ratings 5",
+    "stats": "node --no-warnings=ExperimentalWarning scripts/db-stats.js"
+  }
+}
