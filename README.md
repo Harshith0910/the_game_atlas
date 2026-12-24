@@ -1,87 +1,136 @@
-# Game Atlas — Phase 1 (Backend & Sync Pipeline)
+# 🎮 Game Atlas
 
-A lean, **zero-dependency** Node.js + SQLite catalog backend for PC single-player & story-driven games (**2000–present**). Built to mirror the clean local `.env` workflow of *After Credits* without heavy frameworks or broken Windows native builds.
+### Your next single-player adventure starts here.
 
-> Uses Node's built-in `node:sqlite` module — **no `npm install` needed** on Node.js `v22.13+` / `v24 LTS`.
+**Game Atlas** is a curated discovery platform built for PC gamers who care about great stories, unforgettable worlds, and meaningful gameplay experiences.
 
----
-
-## 1. Where to Get Your API Keys
-
-| Key | Needed For | Required? | Where to Get It |
-| :--- | :--- | :--- | :--- |
-| `TWITCH_CLIENT_ID` & `TWITCH_CLIENT_SECRET` | **IGDB API** (catalog, covers, franchises, storylines, playtimes, Steam IDs) | **YES (Phase 1)** | Enable 2FA on Twitch → <https://dev.twitch.tv/console> → **Applications** → **Register Your Application** (OAuth Redirect URL: `http://localhost`, Category: Website Integration, Client Type: **Confidential**) → click **Manage** → **New Secret**. |
-| `OPENCRITIC_API_KEY` | **OpenCritic** critic average score (Big Three #2) | Optional (Phase 2) | <https://rapidapi.com/opencritic/api/opencritic-api> → sign up → subscribe to the free **Basic** plan (check current RapidAPI quota on the Pricing tab). |
-| `GEMINI_KEY` | Optional AI summary of real Steam written reviews | Optional (Phase 2) | <https://aistudio.google.com/apikey> → **Create API key** → copy & save immediately. |
-| **Steam & Metacritic** | Audience % positive, review count, written reviews + Metacritic score | **No key needed** | Built into `src/scores.js` (Phase 2 fetches them lazily per game). |
-
-**Security rule:** Keep all keys strictly in `.env`. Never paste them into chat and never commit `.env` to GitHub (`.gitignore` already excludes it).
+Bringing game ratings, player reviews, playtime statistics, and franchise information together in one place — so you can spend less time searching and more time playing.
 
 ---
 
-## 2. Quick Setup in VS Code
+## ✨ What is Game Atlas?
 
-1. Extract this zip and open the **`game-atlas`** folder in VS Code (`File > Open Folder`).
-2. Open the terminal (`` Ctrl + ` ``) and check your Node version:
-   ```bash
-   node -v
-   ```
-   *(Needs **v22.13+** or **v24 LTS**. If older, grab the latest LTS from https://nodejs.org/)*
-3. Copy `.env.example` to `.env`:
-   - **Windows PowerShell / CMD:** `copy .env.example .env`
-   - **macOS / Linux:** `cp .env.example .env`
-4. Open `.env` and paste your `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET` after the `=` signs. Save.
-5. Run the offline test (verifies SQLite + story classifier before touching any API):
-   ```bash
-   npm run verify
-   ```
-6. Verify your Twitch/IGDB credentials & Steam connectivity:
-   ```bash
-   npm run check-keys
-   ```
-7. Run your **first fast sync** (top 500 popular PC single-player games since 2000 — finishes in under a minute):
-   ```bash
-   npm run sync:test
-   ```
-8. Inspect what landed in `data/games.db`:
-   ```bash
-   npm run stats
-   ```
-9. Ready for the full catalog? Run:
-   ```bash
-   npm run sync:full
-   ```
-   *(Pulls every PC single-player main/remake/remaster/standalone game from 2000–present with `total_rating_count >= 5`. Keep `--min-ratings 0` via `npm run sync:all` only if you want even unrated obscure titles.)*
-10. Keeping it fresh as new games release:
-   ```bash
-   npm run sync:update
-   ```
-   *(Incremental sync — only fetches titles updated since your last full sync!)*
+Thousands of PC games exist. Finding the right one isn't always easy.
+
+Game Atlas aims to make that experience simpler by bringing information from multiple gaming platforms into a single, immersive catalogue focused on **single-player and story-driven games**.
+
+Whether you're looking for a critically acclaimed masterpiece, a hidden gem, a short weekend campaign, or your next 100-hour obsession — there's an adventure waiting to be discovered.
+
+## 🚀 Features
+
+- **Curated Game Catalogue** — Explore thousands of PC games, with a focus on single-player and story-driven experiences.
+- **Multi-Platform Ratings** — Bring together ratings and review information from sources including IGDB, Steam, OpenCritic, and Metacritic.
+- **Player Reviews** — Explore positive and negative Steam player reviews, with spoiler-aware text handling.
+- **AI-Powered Review Insights** — Get concise summaries of player sentiment through AI-assisted review analysis.
+- **Time to Beat** — Check estimated completion times, from the main story to 100% completion.
+- **Franchise Discovery** — Explore connected games across major franchises and collections.
+- **Advanced Discovery** — Find games using release years, genres, tags, playtime, ratings, and other filters.
+- **Interactive Galaxy Interface** — Navigate a visually immersive game-discovery experience.
+
+## 🛠️ Built With
+
+| Technology | Purpose |
+|---|---|
+| JavaScript / Node.js | Application logic and backend |
+| SQLite | Local game catalogue and cached data |
+| HTML / CSS | Frontend interface |
+| IGDB API | Game metadata and ratings |
+| Steam API | Player reviews and rating statistics |
+| OpenCritic | Critical reception |
+| Gemini API | AI-assisted review summaries |
+
+## 📊 The Catalogue
+
+Game Atlas is built around a substantial game database, with thousands of entries and an emphasis on story-focused titles.
+
+The catalogue includes:
+- Game metadata and release information
+- Community rating statistics
+- Steam integration
+- Completion-time estimates
+- Franchise relationships
+
+*Catalogue size and available information may change as the database evolves.*
+
+## ⚙️ Getting Started
+
+### Prerequisites
+
+- Node.js
+- npm
+- API credentials for the external services you intend to use
+
+### Installation
+
+```bash
+# Clone the repository
+
+# Enter the project directory
+cd game-atlas
+
+# Install dependencies
+npm install
+```
+
+### Environment Configuration
+
+Create a `.env` file in the project root and configure the API credentials required by the application.
+
+Refer to the environment configuration in `src/env.js` for the expected variable names.
+
+### Run Locally
+
+```bash
+node server.js
+```
+
+Open the local address printed by the server in your browser.
+
+## 🗺️ Project Structure
+
+```text
+game-atlas/
+├── data/           # SQLite database and overrides
+├── public/         # Frontend, assets and logos
+├── scripts/        # Database, sync and audit utilities
+├── src/            # Backend modules and integrations
+├── server.js       # Application server
+├── package.json
+└── .env
+```
+
+## 🎯 Project Vision
+
+Game Atlas is built around one simple idea:
+
+**Great games deserve to be discovered.**
+
+The goal is to create a single destination where PC gamers can explore story-driven experiences, compare critical and community reception, understand the time investment, and discover their next favourite game.
+
+Not another storefront. Not another endless list.
+
+Just games worth playing.
 
 ---
 
-## 3. Useful Extra Commands
+## 🤝 Contributing
 
-- **Dry run (no DB writes):** `node --no-warnings=ExperimentalWarning scripts/sync-games.js --limit 100 --dry-run`
-- **Custom threshold:** `node --no-warnings=ExperimentalWarning scripts/sync-games.js --min-ratings 20`
-- **Include older 1998 classics (e.g., Half-Life):** `node --no-warnings=ExperimentalWarning scripts/sync-games.js --year-min 1998`
-- **Manual fixes:** Edit `data/overrides.json` to fix any tricky Steam App ID, missing playtime, or force-include/exclude slugs, then re-run sync.
+Suggestions, bug reports, and contributions are welcome.
 
----
+If you have ideas that could make game discovery better, feel free to open an issue or submit a pull request.
 
-## 4. What's Inside
+## 📜 Disclaimer
 
-- `src/env.js` — Safe `.env` loader + key masking.
-- `src/db.js` — SQLite schema (`games`, `genres`, `tags`, `franchises`, `screenshots`, `store_links`, `cached_scores`, `sync_meta`) + idempotent upserts + Galaxy cap helper.
-- `src/igdb.js` — Twitch OAuth token cache + IGDB v4 rate-limited client (≤3.5 req/s with 429 exponential backoff).
-- `src/classifier.js` — Smart 4-tier single-player story filter (cuts MP-only/sims/shovelware while keeping *GTA V*, *RDR2*, *Call of Duty*, *Yakuza / Like a Dragon*, *Life is Strange*).
-- `src/scores.js` — Ready-to-wire Phase 2 module for lazy Steam, Metacritic (via Steam), OpenCritic, and optional Gemini review summaries.
-- `scripts/verify-db.js`, `check-keys.js`, `init-db.js`, `sync-games.js`, `db-stats.js`.
+Game Atlas is an independent project and is not affiliated with IGDB, Steam, OpenCritic, Metacritic, or their respective owners. All trademarks and game-related content belong to their respective owners.
 
 ---
 
-## Next Step: Phase 2 & Phase 3
+<div align="center">
 
-Once `npm run stats` shows your populated `data/games.db`, we plug in:
-- **Phase 2:** `server.js` (`/api/galaxy`, `/api/games`, `/api/franchises`, `/api/games/:slug` + lazy Steam/Metacritic/OpenCritic caching).
-- **Phase 3:** Upgraded dark red/blue **Game Atlas** UI (lazy-loading Galaxy canvas, Years 2000–present slider, Franchises shelves, expanding search pill, liquid-glass game page with `fly()` animation and crisp SVG logos).
+### 🎮 GAME ATLAS
+
+**Discover. Explore. Play.**
+
+*Made for the love of single-player gaming.*
+
+</div>
