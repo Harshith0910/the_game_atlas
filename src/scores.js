@@ -1,6 +1,6 @@
 'use strict';
 
-// Live rating & written review helpers for Game Atlas Phase 2.
+// Live rating helpers for Game Atlas Phase 2.
 // Called lazily by server.js on GET /api/games/:slug — never during bulk IGDB sync.
 
 const STEAM_APPREVIEWS = (appId, filter = 'all', num = 12, reviewType = 'all') =>
@@ -27,14 +27,14 @@ async function fetchJson(url, options = {}) {
       ...BROWSER_HEADERS,
       ...(options.headers || {}),
     },
-    signal: AbortSignal.timeout(25_000), // raised from 18_000 for OpenCritic cold starts
+    signal: AbortSignal.timeout(25_000),
   });
   if (!res.ok) {
     const err = new Error(`${new URL(url).hostname} returned HTTP ${res.status}`);
     err.status = res.status;
     throw err;
   }
-  const ct = (res.headers.get('content-type') || '').toLowerCase();
+  const ct = String(res.headers.get('content-type') || '').toLowerCase();
   if (!ct.includes('json')) {
     throw new Error(`${new URL(url).hostname} returned non-JSON (${ct || 'unknown'})`);
   }
@@ -51,6 +51,17 @@ function verdictFromPercent(pct, count) {
   return 'Negative';
 }
 
+function decodeHtmlEntities(str) {
+  return String(str || '')
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, '&')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&nbsp;/g, ' ');
+}
+
+// Convert Steam BBCode into clean plain text and mask spoilers by default.
 function cleanSteamText(raw) {
   let s = String(raw || '');
   s = s.replace(/\[spoiler\][\s\S]*?\[\/spoiler\]/gi, ' [spoiler hidden] ');
@@ -109,18 +120,25 @@ async function fetchSteamData(steamAppId, { includeReviews = false } = {}) {
   const steamVerdict = qs?.review_score_desc || verdictFromPercent(steamPercent, totalReviews);
 
   const cleanShortDesc = d?.short_description
-    ? String(d.short_description).replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#39;/g, "'").trim()
+    ? decodeHtmlEntities(String(d.short_description).replace(/<[^>]+>/g, '')).trim()
     : null;
 
   const reviews = includeReviews
     ? {
-        positive: (posRes?.reviews || []).map(mapReview).filter((r) => r.text.length >= 25).slice(0, 4),
-        negative: (negRes?.reviews || []).map(mapReview).filter((r) => r.text.length >= 25).slice(0, 4),
+        positive: (posRes?.reviews || [])
+          .map(mapReview)
+          .filter((r) => r.text.length >= 25)
+          .slice(0, 4),
+        negative: (negRes?.reviews || [])
+          .map(mapReview)
+          .filter((r) => r.text.length >= 25)
+          .slice(0, 4),
       }
     : null;
 
   return {
     steam_summary_ok: Boolean(qs),
+    steam_details_ok: Boolean(d),
     steam_percent: steamPercent,
     steam_count: totalReviews,
     steam_verdict: steamVerdict,
@@ -128,7 +146,7 @@ async function fetchSteamData(steamAppId, { includeReviews = false } = {}) {
     metacritic_score: typeof d?.metacritic?.score === 'number' ? d.metacritic.score : null,
     metacritic_url: typeof d?.metacritic?.url === 'string' ? d.metacritic.url : null,
     pc_requirements_min: d?.pc_requirements?.minimum
-      ? String(d.pc_requirements.minimum).replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').trim().slice(0, 900)
+      ? decodeHtmlEntities(String(d.pc_requirements.minimum).replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '')).trim().slice(0, 900)
       : null,
     reviews,
   };

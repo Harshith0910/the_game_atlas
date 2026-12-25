@@ -44,9 +44,11 @@ function isFresh(isoStr, ttlMs) {
 }
 
 async function enrichScoresIfNeeded(row, { forceRefresh = false } = {}) {
+  // Keep 14-day TTL only once steam_percent is populated; if appreviews failed/blocked
+  // while appdetails succeeded, retry after 24h instead of hammering Steam on every click.
   const needsSteam = Boolean(row.steam_app_id) && (
     forceRefresh ||
-    !isFresh(row.steam_checked_at, (row.steam_percent != null || row.steam_count != null) ? STEAM_TTL_MS : STEAM_RETRY_MS)
+    !isFresh(row.steam_checked_at, row.steam_percent != null ? STEAM_TTL_MS : STEAM_RETRY_MS)
   );
 
   const hasOcKey = Boolean(process.env.OPENCRITIC_API_KEY);
@@ -55,16 +57,13 @@ async function enrichScoresIfNeeded(row, { forceRefresh = false } = {}) {
     !isFresh(row.opencritic_checked_at, OC_TTL_MS)
   );
 
-  const hasGeminiKey = Boolean(process.env.GEMINI_KEY);
-  const needsGemini = hasGeminiKey && Boolean(row.steam_app_id) && (
-    forceRefresh ||
-    !isFresh(row.gemini_checked_at, GEMINI_TTL_MS)
-  );
+  // Written Steam reviews are intentionally skipped; Steam card shows ratings count + verdict.
+  const needsGemini = false;
 
   if (!needsSteam && !needsOc && !needsGemini) return row;
 
   if (inFlight.has(row.id)) {
-    await inFlight.get(row.id).catch(() => { });
+    await inFlight.get(row.id).catch(() => {});
     return getRawGameRowBySlug(db, row.slug);
   }
 
@@ -80,27 +79,28 @@ async function enrichScoresIfNeeded(row, { forceRefresh = false } = {}) {
     const [steamRes, ocRes] = await Promise.all([
       needsSteam
         ? fetchSteamData(row.steam_app_id, { includeReviews: false }).catch((e) => {
-          console.warn(`[Steam] ${row.title} (${row.steam_app_id}): ${e.message}`);
-          return null;
-        })
+            console.warn(`[Steam] ${row.title} (${row.steam_app_id}): ${e.message}`);
+            return null;
+          })
         : Promise.resolve(null),
       needsOc
         ? fetchOpenCritic(row.title, { existingId: row.opencritic_id || null }).catch((e) => {
-          console.warn(`[OpenCritic] ${row.title}: ${e.message}`);
-          return null;
-        })
+            console.warn(`[OpenCritic] ${row.title}: ${e.message}`);
+            return null;
+          })
         : Promise.resolve(null),
     ]);
 
-    if (needsSteam && steamRes) {
-      if (steamRes.steam_summary_ok) patch.steam_checked_at = now;
-      patch.steam_percent = steamRes.steam_percent;
-      patch.steam_count = steamRes.steam_count;
-      patch.steam_verdict = steamRes.steam_verdict;
-      patch.steam_short_desc = steamRes.steam_short_desc;
-      patch.metacritic_score = steamRes.metacritic_score;
-      patch.metacritic_url = steamRes.metacritic_url;
-      patch.pc_requirements_min = steamRes.pc_requirements_min;
+    if (needsSteam && steamRes && (steamRes.steam_summary_ok || steamRes.steam_details_ok)) {
+      patch.steam_checked_at = now;
+      // Preserve previously cached values if a partial refresh misses one endpoint.
+      patch.steam_percent = steamRes.steam_percent ?? row.steam_percent ?? null;
+      patch.steam_count = steamRes.steam_count ?? row.steam_count ?? null;
+      patch.steam_verdict = steamRes.steam_verdict ?? row.steam_verdict ?? null;
+      patch.steam_short_desc = steamRes.steam_short_desc ?? row.steam_short_desc ?? null;
+      patch.metacritic_score = steamRes.metacritic_score ?? row.metacritic_score ?? null;
+      patch.metacritic_url = steamRes.metacritic_url ?? row.metacritic_url ?? null;
+      patch.pc_requirements_min = steamRes.pc_requirements_min ?? row.pc_requirements_min ?? null;
     }
 
     if (needsOc) {
@@ -243,6 +243,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 404, { error: 'API route not found' });
     }
 
+    // Override any stale browser-cached /favicon.ico on localhost:3000 with the Game Atlas globe SVG
     if (p === '/favicon.ico') {
       const iconPath = path.join(PUBLIC_DIR, 'logos', 'atlas.svg');
       if (fs.existsSync(iconPath)) {
@@ -250,10 +251,12 @@ const server = http.createServer(async (req, res) => {
           'content-type': 'image/svg+xml; charset=utf-8',
           'cache-control': 'no-store',
         });
+        if (req.method === 'HEAD') { res.end(); return; }
         fs.createReadStream(iconPath).pipe(res);
         return;
       }
     }
+
     if (serveStatic(res, p)) return;
 
     res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
@@ -277,7 +280,7 @@ server.listen(PORT, '127.0.0.1', () => {
 
 function shutdown() {
   server.close(() => {
-    try { db.close(); } catch { }
+    try { db.close(); } catch {}
     process.exit(0);
   });
 }
