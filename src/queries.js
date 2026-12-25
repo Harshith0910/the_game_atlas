@@ -393,10 +393,6 @@ const minReviewsParam = params.get('min_reviews');
       OR cs.metacritic_score IS NOT NULL
     )`);
   }
-  if (minReviews > 0) {
-    where.push('g.igdb_total_rating_count >= ?');
-    args.push(minReviews);
-  }
   if (hasSteam) {
     where.push('g.steam_app_id IS NOT NULL');
   }
@@ -449,16 +445,12 @@ const minReviewsParam = params.get('min_reviews');
   } else if (sortKey === 'title' || sortKey === 'alphabetical') {
     orderSql = 'ORDER BY g.title COLLATE NOCASE ASC';
   } else if (sortKey === 'shortest') {
-    orderSql = 'ORDER BY CASE WHEN g.playtime_main_hrs IS NULL THEN 1 ELSE 0 END, g.playtime_main_hrs ASC, g.igdb_total_rating_count DESC';
-  } else if (sortKey === 'longest') {
-    orderSql = 'ORDER BY CASE WHEN g.playtime_main_hrs IS NULL THEN 1 ELSE 0 END, g.playtime_main_hrs DESC, g.igdb_total_rating_count DESC';
-  } else if (qNorm) {
-    orderSql = 'ORDER BY CASE WHEN g.search_title = ? THEN 0 WHEN g.search_title LIKE ? THEN 1 ELSE 2 END, g.igdb_total_rating_count DESC';
-    orderArgs.push(qNorm, `${qNorm}%`);
-  } else if (sortKey === 'shortest') {
     orderSql = 'ORDER BY CASE WHEN g.playtime_main_hrs IS NULL OR g.playtime_main_hrs > 500 THEN 1 ELSE 0 END, g.playtime_main_hrs ASC, g.igdb_total_rating_count DESC';
   } else if (sortKey === 'longest') {
     orderSql = 'ORDER BY CASE WHEN g.playtime_main_hrs IS NULL OR g.playtime_main_hrs > 500 THEN 1 ELSE 0 END, g.playtime_main_hrs DESC, g.igdb_total_rating_count DESC';
+  } else if (qNorm) {
+    orderSql = 'ORDER BY CASE WHEN g.search_title = ? THEN 0 WHEN g.search_title LIKE ? THEN 1 ELSE 2 END, g.igdb_total_rating_count DESC';
+    orderArgs.push(qNorm, `${qNorm}%`);
   } else {
     orderSql = 'ORDER BY g.igdb_total_rating_count DESC, COALESCE(g.igdb_total_rating, g.igdb_rating, 0) DESC';
   }
