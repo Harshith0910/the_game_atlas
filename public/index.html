@@ -56,12 +56,12 @@
 
     html,
     body {
-      height: 100%;
+      min-height: 100%;
       background: var(--bg);
       color: var(--text);
       font-family: var(--font-sans);
       -webkit-font-smoothing: antialiased;
-      overflow-x: hidden;
+      overflow-x: clip;
     }
 
     body {
@@ -119,6 +119,84 @@
       height: 100%;
       z-index: 0;
       pointer-events: none;
+    }
+
+    .steam-verdict-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 14px;
+      padding: 16px 20px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, rgba(16, 22, 42, 0.72), rgba(10, 13, 24, 0.88));
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .steam-verdict-card.pos {
+      border-color: rgba(110, 168, 255, 0.42);
+    }
+
+    .steam-verdict-card.mixed {
+      border-color: rgba(251, 191, 36, 0.42);
+    }
+
+    .steam-verdict-card.neg {
+      border-color: rgba(255, 77, 99, 0.48);
+    }
+
+    .sv-main {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .sv-badge {
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-family: var(--font-display);
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .sv-badge.pos {
+      background: rgba(23, 70, 162, 0.35);
+      border: 1px solid rgba(110, 168, 255, 0.55);
+      color: #bfdbfe;
+    }
+
+    .sv-badge.mixed {
+      background: rgba(217, 119, 6, 0.25);
+      border: 1px solid rgba(251, 191, 36, 0.5);
+      color: #fde68a;
+    }
+
+    .sv-badge.neg {
+      background: rgba(179, 19, 43, 0.32);
+      border: 1px solid rgba(255, 77, 99, 0.55);
+      color: #ffc1cb;
+    }
+
+    .sv-badge.na {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: var(--text-dim);
+    }
+
+    .sv-stats {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      color: var(--text-dim);
+    }
+
+    .sv-pct {
+      color: #fff;
+      font-weight: 600;
     }
 
     /* Subtle film-grain vignette overlay */
@@ -580,9 +658,10 @@
       right: 20px;
       z-index: 25;
       display: flex;
-      align-items: flex-end;
+      align-items: center;
       justify-content: space-between;
-      gap: 14px;
+      gap: 12px;
+      flex-wrap: nowrap;
       pointer-events: none;
     }
 
@@ -592,26 +671,37 @@
 
     .hub-legend {
       display: flex;
-      flex-wrap: wrap;
-      gap: 7px;
-      max-width: min(760px, 74vw);
-      padding: 8px 10px;
-      border-radius: 18px;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 5px;
+      flex: 1 1 auto;
+      min-width: 0;
+      white-space: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding: 6px 8px;
+      border-radius: 999px;
       background: var(--glass);
       backdrop-filter: blur(20px);
       -webkit-backdrop-filter: blur(20px);
       border: 1px solid var(--border);
     }
 
+    .hub-legend::-webkit-scrollbar {
+      display: none;
+    }
+
     .hub-chip {
+      flex: 0 0 auto;
+      white-space: nowrap;
       display: inline-flex;
       align-items: center;
-      gap: 7px;
-      padding: 6px 12px;
+      gap: 6px;
+      padding: 5px 10px;
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.04);
       border: 1px solid rgba(255, 255, 255, 0.08);
-      font-size: 0.76rem;
+      font-size: 0.72rem;
       font-weight: 600;
       color: var(--text-dim);
       cursor: pointer;
@@ -631,13 +721,15 @@
     }
 
     .hub-dot {
-      width: 8px;
-      height: 8px;
+      width: 7px;
+      height: 7px;
       border-radius: 50%;
       box-shadow: 0 0 10px currentColor;
     }
 
     .galaxy-controls {
+      flex: 0 0 auto;
+      white-space: nowrap;
       display: inline-flex;
       align-items: center;
       gap: 6px;
@@ -1269,23 +1361,41 @@
       box-shadow: 0 20px 44px rgba(0, 0, 0, 0.55), 0 0 28px rgba(23, 70, 162, 0.2), 0 0 20px rgba(179, 19, 43, 0.16);
     }
 
-    .fr-covers {
+    .fr-emblem {
+      width: 100%;
+      height: 118px;
+      border-radius: 14px;
       display: flex;
-      gap: 8px;
-      height: 112px;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
       overflow: hidden;
-      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      transition: transform .24s cubic-bezier(.16, 1, .3, 1), border-color .24s ease;
     }
 
-    .fr-covers img,
-    .fr-cover-ph {
-      flex: 1;
-      min-width: 0;
+    .fr-emblem svg {
+      width: 100%;
       height: 100%;
-      object-fit: cover;
-      border-radius: 10px;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      background: linear-gradient(145deg, rgba(179, 19, 43, 0.28), rgba(23, 70, 162, 0.34));
+      max-width: 168px;
+      max-height: 88px;
+      filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.72));
+    }
+
+    .fr-card:hover .fr-emblem {
+      transform: scale(1.025);
+      border-color: rgba(110, 168, 255, 0.42);
+    }
+
+    .fr-emblem.fr-mono span {
+      font-family: var(--font-display);
+      font-size: 2.15rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      background: linear-gradient(135deg, #ff6b7f, #dbe8ff 52%, #6ea8ff);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
     }
 
     .fr-name {
@@ -1589,6 +1699,13 @@
       max-width: 72ch;
     }
 
+    .storyline-text {
+      text-align: justify;
+      text-justify: inter-word;
+      hyphens: auto;
+      max-width: none;
+    }
+
     /* External Quick Links */
     .links-row {
       margin-top: 16px;
@@ -1658,60 +1775,166 @@
     }
 
     /* Two-Bar Playtime Panel */
-    .playtime-card {
-      padding: 18px 22px;
-      border-radius: 18px;
-      background: linear-gradient(125deg, rgba(179, 19, 43, 0.12), rgba(14, 19, 35, 0.68) 52%, rgba(23, 70, 162, 0.14));
-      border: 1px solid rgba(255, 255, 255, 0.12);
-    }
-
-    .pt-row {
+    .timer-grid {
       display: grid;
-      grid-template-columns: 140px 1fr 78px;
-      align-items: center;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 14px;
     }
 
-    .pt-row+.pt-row {
-      margin-top: 13px;
+    .timer-tile {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      width: 100%;
+      padding: 15px 18px;
+      border-radius: 18px;
+      text-align: left;
+      cursor: pointer;
+      color: #f3f6ff;
+      font: inherit;
+      background: linear-gradient(135deg, rgba(16, 22, 42, 0.78), rgba(9, 12, 22, 0.92));
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      transition: transform .22s cubic-bezier(.16, 1, .3, 1), border-color .22s ease, box-shadow .22s ease;
     }
 
-    .pt-label {
-      font-size: 0.86rem;
-      font-weight: 600;
-      color: var(--text-dim);
+    .timer-tile.crimson:hover {
+      transform: translateY(-2px);
+      border-color: rgba(255, 77, 99, 0.55);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55), 0 0 26px rgba(255, 77, 99, 0.22);
     }
 
-    .pt-bar-bg {
-      height: 10px;
-      border-radius: 99px;
-      background: rgba(255, 255, 255, 0.08);
-      overflow: hidden;
+    .timer-tile.cobalt:hover {
+      transform: translateY(-2px);
+      border-color: rgba(110, 168, 255, 0.55);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55), 0 0 26px rgba(110, 168, 255, 0.24);
     }
 
-    .pt-bar-fill {
+    .timer-tile.is-empty {
+      cursor: default;
+      opacity: 0.55;
+    }
+
+    .timer-dial {
+      width: 58px;
+      height: 58px;
+      flex-shrink: 0;
+    }
+
+    .timer-dial svg {
+      width: 100%;
       height: 100%;
-      width: 0;
-      border-radius: 99px;
-      transition: width .7s cubic-bezier(.16, 1, .3, 1);
+      overflow: visible;
     }
 
-    .pt-bar-fill.main {
-      background: linear-gradient(90deg, var(--crimson), var(--crimson-bright));
-      box-shadow: 0 0 14px rgba(255, 77, 99, 0.45);
+    .dial-track {
+      fill: rgba(255, 255, 255, 0.03);
+      stroke: rgba(255, 255, 255, 0.12);
+      stroke-width: 3.6;
     }
 
-    .pt-bar-fill.full {
-      background: linear-gradient(90deg, var(--cobalt), var(--cobalt-bright));
-      box-shadow: 0 0 14px rgba(110, 168, 255, 0.45);
+    .dial-arc {
+      fill: none;
+      stroke-width: 3.8;
+      stroke-linecap: round;
+      stroke-dasharray: 138.2;
+      stroke-dashoffset: 86;
+      transform: rotate(-90deg);
+      transform-origin: 32px 34px;
+      transition: stroke-dashoffset .6s cubic-bezier(.16, 1, .3, 1);
     }
 
-    .pt-val {
-      font-family: var(--font-mono);
-      font-size: 0.88rem;
-      font-weight: 600;
-      text-align: right;
-      color: #fff;
+    .timer-tile.crimson .dial-arc {
+      stroke: #ff4d63;
+    }
+
+    .timer-tile.cobalt .dial-arc {
+      stroke: #6ea8ff;
+    }
+
+    .timer-tile:hover .dial-arc,
+    .timer-tile[data-mode="1"] .dial-arc {
+      stroke-dashoffset: 38;
+    }
+
+    .timer-tile[data-mode="2"] .dial-arc {
+      stroke-dashoffset: 10;
+    }
+
+    .dial-cap {
+      fill: rgba(235, 241, 255, 0.78);
+    }
+
+    .dial-stem {
+      stroke: rgba(235, 241, 255, 0.78);
+      stroke-width: 2.4;
+      stroke-linecap: round;
+    }
+
+    .dial-hand {
+      stroke: #ffffff;
+      stroke-width: 2.5;
+      stroke-linecap: round;
+      transform-origin: 32px 34px;
+      transition: transform .6s cubic-bezier(.16, 1, .3, 1);
+    }
+
+    .timer-tile:hover .dial-hand {
+      transform: rotate(90deg);
+    }
+
+    .timer-tile[data-mode="1"] .dial-hand {
+      transform: rotate(180deg);
+    }
+
+    .timer-tile[data-mode="2"] .dial-hand {
+      transform: rotate(315deg);
+    }
+
+    .dial-pivot {
+      fill: #ffffff;
+    }
+
+    .timer-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .timer-label {
+      font-size: 0.69rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.11em;
+      color: rgba(210, 220, 242, 0.62);
+    }
+
+    .timer-val {
+      font-family: var(--font-display);
+      font-size: 1.6rem;
+      font-weight: 700;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .timer-val small {
+      font-size: 0.84rem;
+      font-weight: 500;
+      color: rgba(220, 228, 248, 0.68);
+    }
+
+    .timer-hint {
+      font-size: 0.7rem;
+      color: rgba(180, 196, 232, 0.56);
+    }
+
+    .hltb-mini-link {
+      display: inline-block;
+      margin-top: 10px;
+      font-size: 0.78rem;
+      color: var(--cobalt-bright);
     }
 
     .pt-warn {
@@ -2100,7 +2323,6 @@
       }
 
       .hub-legend {
-        max-width: 66vw;
         padding: 6px;
         gap: 5px;
       }
@@ -2130,11 +2352,6 @@
       .reviews-split {
         grid-template-columns: 1fr;
       }
-
-      .pt-row {
-        grid-template-columns: 112px 1fr 66px;
-        gap: 10px;
-      }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -2157,7 +2374,7 @@
   <header class="topbar">
     <div class="brand-wrap">
       <button class="brand-pill" id="brandHome" type="button" title="Game Atlas — Back to Galaxy">
-        <img class="brand-logo" src="/logos/atlas.svg" alt="" onerror="this.style.display='none'" />
+        <img class="brand-logo" src="/logos/atlas.svg?v=4" alt="" onerror="this.style.display='none'" />
         <span class="brand-name">Game Atlas</span>
       </button>
       <span class="brand-count" id="catalogBadge">Loading…</span>
@@ -2527,6 +2744,69 @@
         };
       }
 
+      const FRANCHISE_LOGOS = {
+        'assassins-creed': {
+          bg: 'radial-gradient(circle at 50% 35%, rgba(179,19,43,0.42), #08090f 75%)',
+          svg: `<svg viewBox="0 0 80 80" fill="none"><path d="M40 10 L62 66 L50 66 L40 42 L30 66 L18 66 Z" fill="#f3f5f8"/><path d="M40 24 L47 45 L40 53 L33 45 Z" fill="#0b0d14"/><path d="M22 61 Q40 48 58 61" stroke="#ff4d63" stroke-width="3" stroke-linecap="round"/></svg>`,
+        },
+        'grand-theft-auto': {
+          bg: 'linear-gradient(135deg, #1b0c18 0%, #09152b 100%)',
+          svg: `<svg viewBox="0 0 140 70" fill="none"><text x="70" y="34" text-anchor="middle" fill="#fff" stroke="#000" stroke-width="4" paint-order="stroke" font-family="Impact,'Arial Black',sans-serif" font-size="30" letter-spacing="1.5">GRAND THEFT</text><text x="70" y="61" text-anchor="middle" fill="#fff" stroke="#000" stroke-width="4.5" paint-order="stroke" font-family="Impact,'Arial Black',sans-serif" font-size="32" letter-spacing="4">AUTO</text></svg>`,
+        },
+        'call-of-duty': {
+          bg: 'radial-gradient(circle at 50% 30%, rgba(110,168,255,0.28), #070a10 78%)',
+          svg: `<svg viewBox="0 0 140 70" fill="none"><text x="70" y="29" text-anchor="middle" fill="#e6ecf7" font-family="'Space Grotesk',sans-serif" font-size="14" font-weight="700" letter-spacing="5">CALL OF</text><text x="70" y="59" text-anchor="middle" fill="#fff" font-family="Impact,'Arial Black',sans-serif" font-size="36" letter-spacing="6">DUTY</text><line x1="28" y1="36" x2="112" y2="36" stroke="#ff4d63" stroke-width="2"/></svg>`,
+        },
+        'batman': {
+          bg: 'radial-gradient(circle at 50% 42%, rgba(23,70,162,0.45), #04060d 78%)',
+          svg: `<svg viewBox="0 0 120 64" fill="none"><path d="M8 26 C24 14 38 22 44 26 L52 14 L56 24 L60 18 L64 24 L68 14 L76 26 C82 22 96 14 112 26 C99 28 91 34 89 45 C80 39 71 42 60 52 C49 42 40 39 31 45 C29 34 21 28 8 26 Z" fill="#0d1220" stroke="#6ea8ff" stroke-width="2.2"/></svg>`,
+        },
+        'resident-evil': {
+          bg: 'radial-gradient(circle at 50% 40%, rgba(179,19,43,0.45), #05060a 78%)',
+          svg: `<svg viewBox="0 0 80 80" fill="none"><g transform="translate(40,40)"><path d="M0 0 L-11 -27 L11 -27 Z" fill="#d91e36"/><path d="M0 0 L27 -11 L27 11 Z" fill="#d91e36"/><path d="M0 0 L11 27 L-11 27 Z" fill="#d91e36"/><path d="M0 0 L-27 11 L-27 -11 Z" fill="#d91e36"/><path d="M0 0 L11 -27 L27 -11 Z" fill="#eef1f7"/><path d="M0 0 L27 11 L11 27 Z" fill="#eef1f7"/><path d="M0 0 L-11 27 L-27 11 Z" fill="#eef1f7"/><path d="M0 0 L-27 -11 L-11 -27 Z" fill="#eef1f7"/><circle r="27" stroke="#08090e" stroke-width="2.4"/><circle r="5" fill="#08090e"/></g></svg>`,
+        },
+        'the-witcher': {
+          bg: 'radial-gradient(circle at 50% 35%, rgba(179,19,43,0.34), #080a10 78%)',
+          svg: `<svg viewBox="0 0 80 80" fill="none"><polygon points="40,11 54,26 64,20 58,42 40,68 22,42 16,20 26,26" fill="#1a1e2a" stroke="#d5dce8" stroke-width="2.4"/><circle cx="31" cy="36" r="3" fill="#ff4d63"/><circle cx="49" cy="36" r="3" fill="#ff4d63"/><path d="M32 50 L40 57 L48 50" stroke="#d5dce8" stroke-width="2.2" stroke-linecap="round"/></svg>`,
+        },
+        'portal': {
+          bg: 'linear-gradient(125deg, #1b0c0c 0%, #07142b 100%)',
+          svg: `<svg viewBox="0 0 110 70" fill="none"><ellipse cx="38" cy="35" rx="16" ry="25" stroke="#ff6b3d" stroke-width="5.5"/><ellipse cx="72" cy="35" rx="16" ry="25" stroke="#3aa0ff" stroke-width="5.5"/></svg>`,
+        },
+        'yakuza': {
+          bg: 'radial-gradient(circle at 50% 45%, rgba(204,24,46,0.48), #07070c 78%)',
+          svg: `<svg viewBox="0 0 80 80" fill="none"><circle cx="40" cy="40" r="28" stroke="#ff4d63" stroke-width="2.6"/><path d="M24 46 C26 26 48 18 58 29 C50 30 46 35 45 41 C51 42 56 46 54 53 C44 59 31 55 24 46 Z" fill="#f3f5f8"/><circle cx="48" cy="29" r="2.2" fill="#d91e36"/></svg>`,
+        },
+        'life-is-strange': {
+          bg: 'linear-gradient(135deg, #1c1028 0%, #0b2458 100%)',
+          svg: `<svg viewBox="0 0 90 70" fill="none"><path d="M45 36 C32 14 14 16 17 32 C19 42 32 45 45 36 Z" fill="#6ea8ff" opacity="0.9"/><path d="M45 36 C58 14 76 16 73 32 C71 42 58 45 45 36 Z" fill="#ff4d63" opacity="0.9"/><path d="M45 36 C34 40 24 52 30 57 C36 60 43 49 45 36 Z" fill="#4f8ef7" opacity="0.8"/><path d="M45 36 C56 40 66 52 60 57 C54 60 47 49 45 36 Z" fill="#e63956" opacity="0.8"/><line x1="45" y1="22" x2="45" y2="54" stroke="#f6f8ff" stroke-width="2" stroke-linecap="round"/></svg>`,
+        },
+        'mafia': {
+          bg: 'radial-gradient(circle at 50% 42%, rgba(179,19,43,0.34), #08080c 78%)',
+          svg: `<svg viewBox="0 0 120 68" fill="none"><text x="60" y="45" text-anchor="middle" fill="#f3f5f8" font-family="Georgia,'Times New Roman',serif" font-size="32" font-weight="700" letter-spacing="4">MAFIA</text><line x1="20" y1="53" x2="100" y2="53" stroke="#b3132b" stroke-width="2.5"/></svg>`,
+        },
+      };
+
+      function getFranchiseEmblem(slug, name) {
+        const key = Object.keys(FRANCHISE_LOGOS).find((k) => String(slug || '').includes(k));
+        if (key) {
+          const f = FRANCHISE_LOGOS[key];
+          return `<div class="fr-emblem" style="background:${f.bg}">${f.svg}</div>`;
+        }
+        const initials = String(name || '?')
+          .replace(/[^a-zA-Z0-9\s]/g, '')
+          .split(/\s+/)
+          .filter((w) => !/^(the|of|and|a)$/i.test(w))
+          .slice(0, 2)
+          .map((w) => w[0]?.toUpperCase() || '')
+          .join('') || 'GA';
+        const useRed = ([...String(slug || '')].reduce((s, c) => s + c.charCodeAt(0), 0) % 2) === 0;
+        const bg = useRed
+          ? 'radial-gradient(circle at 35% 30%, rgba(179,19,43,0.38), #070b18 80%)'
+          : 'radial-gradient(circle at 35% 30%, rgba(23,70,162,0.42), #070b18 80%)';
+        return `<div class="fr-emblem fr-mono" style="background:${bg}"><span>${esc(initials)}</span></div>`;
+      }
+
       /* ---------- Ambient Starfield Canvas ---------- */
       const starCanvas = $('starfield');
       const sCtx = starCanvas.getContext('2d');
@@ -2851,7 +3131,6 @@
           coverCache.delete(oldest);
         }
         const entry = { img: new Image(), ok: false };
-        entry.img.crossOrigin = 'anonymous';
         entry.img.onload = () => { entry.ok = true; };
         entry.img.onerror = () => { entry.ok = false; };
         entry.img.src = url;
@@ -3592,13 +3871,6 @@
           </div>
         </div>` : ''}
     `;
-
-        // Animate playtime bars
-        requestAnimationFrame(() => {
-          $('modalInner').querySelectorAll('.pt-bar-fill').forEach((el) => {
-            el.style.width = (el.dataset.w || 0) + '%';
-          });
-        });
 
         if ($('inlineRetryBtn')) $('inlineRetryBtn').addEventListener('click', () => openGame(g.slug, null, g.cover, true));
 

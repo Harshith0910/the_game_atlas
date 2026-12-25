@@ -1,6 +1,6 @@
 'use strict';
 
-// Live rating helpers for Game Atlas Phase 2.
+// Live rating helpers for Game Atlas (patched).
 // Called lazily by server.js on GET /api/games/:slug — never during bulk IGDB sync.
 
 const STEAM_APPREVIEWS = (appId, filter = 'all', num = 12, reviewType = 'all') =>
@@ -20,45 +20,48 @@ const BROWSER_HEADERS = {
   'Accept-Language': 'en-US,en;q=0.9',
 };
 
-async function fetchJson(url, options = {}) {
-  const res = await fetch(url, {
-    ...options,
-    headers: {
-      ...BROWSER_HEADERS,
-      ...(options.headers || {}),
-    },
-    signal: AbortSignal.timeout(25_000),
-  });
-  if (!res.ok) {
-    const err = new Error(`${new URL(url).hostname} returned HTTP ${res.status}`);
-    err.status = res.status;
-    throw err;
-  }
-  const ct = String(res.headers.get('content-type') || '').toLowerCase();
-  if (!ct.includes('json')) {
-    throw new Error(`${new URL(url).hostname} returned non-JSON (${ct || 'unknown'})`);
-  }
-  return res.json();
-}
-
-function verdictFromPercent(pct, count) {
-  if (typeof pct !== 'number') return null;
-  if (pct >= 95 && (count || 0) >= 500) return 'Overwhelmingly Positive';
-  if (pct >= 80) return 'Very Positive';
-  if (pct >= 70) return 'Mostly Positive';
-  if (pct >= 40) return 'Mixed';
-  if (pct >= 20) return 'Mostly Negative';
-  return 'Negative';
-}
-
 function decodeHtmlEntities(str) {
   return String(str || '')
     .replace(/&quot;/g, '"')
     .replace(/&amp;/g, '&')
     .replace(/&#39;/g, "'")
     .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&nbsp;/g, ' ');
+    .replace(/&gt;/g, '>');
+}
+
+async function fetchJson(url, options = {}) {
+  const res = await fetch(url, {
+    ...options,
+    headers: {
+      'User-Agent': 'GameAtlas/0.2 (+local-catalog)',
+      ...(options.headers || {}),
+    },
+    signal: AbortSignal.timeout(25_000),
+  });
+  const host = new URL(url).hostname;
+  if (!res.ok) {
+    const err = new Error(`${host} returned HTTP ${res.status}`);
+    err.status = res.status;
+    throw err;
+  }
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.toLowerCase().includes('json')) {
+    const err = new Error(`${host} returned non-JSON content-type: ${contentType || 'unknown'}`);
+    err.status = res.status;
+    throw err;
+  }
+  return res.json();
+}
+
+function verdictFromPercent(pct, count) {
+  if (typeof pct !== 'number' || !Number.isFinite(pct)) return null;
+  const n = typeof count === 'number' && Number.isFinite(count) ? count : 0;
+  if (pct >= 95 && n >= 500) return 'Overwhelmingly Positive';
+  if (pct >= 80) return 'Very Positive';
+  if (pct >= 70) return 'Mostly Positive';
+  if (pct >= 40) return 'Mixed';
+  if (pct >= 20) return 'Mostly Negative';
+  return 'Negative';
 }
 
 // Convert Steam BBCode into clean plain text and mask spoilers by default.
@@ -89,39 +92,22 @@ async function fetchSteamData(steamAppId, { includeReviews = false } = {}) {
   if (!steamAppId) return null;
 
   const jobs = [
-    fetchJson(STEAM_SUMMARY_ONLY(steamAppId)).catch(() => null),
-    fetchJson(STEAM_APPDETAILS(steamAppId)).catch(() => null),
+    fetchJson(STEAM_SUMMARY_ONLY(steamAppId), { headers: BROWSER_HEADERS }).catch(() => null),
+    fetchJson(STEAM_APPDETAILS(steamAppId), { headers: BROWSER_HEADERS }).catch(() => null),
   ];
 
   if (includeReviews) {
     jobs.push(
-      fetchJson(STEAM_APPREVIEWS(steamAppId, 'all', 6, 'positive')).catch(() => null),
-      fetchJson(STEAM_APPREVIEWS(steamAppId, 'all', 6, 'negative')).catch(() => null)
+      fetchJson(STEAM_APPREVIEWS(steamAppId, 'all', 6, 'positive'), { headers: BROWSER_HEADERS }).catch(() => null),
+      fetchJson(STEAM_APPREVIEWS(steamAppId, 'all', 6, 'negative'), { headers: BROWSER_HEADERS }).catch(() => null)
     );
   }
 
   const [summaryRes, detailsRes, posRes, negRes] = await Promise.all(jobs);
 
-  const qs = summaryRes?.success === 1 ? summaryRes.query_summary : null;
+  const qs = summaryRes?.success === 1 && summaryRes?.query_summary ? summaryRes.query_summary : null;
   const detailWrap = detailsRes?.[String(steamAppId)];
   const d = detailWrap?.success && detailWrap.data ? detailWrap.data : null;
-
-  if (!qs && !d) return null;
-
-  // Fallback to appdetails.recommendations.total when appreviews is blocked/empty
-  const totalReviews = typeof qs?.total_reviews === 'number'
-    ? qs.total_reviews
-    : (typeof d?.recommendations?.total === 'number' ? d.recommendations.total : null);
-
-  const steamPercent = qs?.total_reviews
-    ? Math.round((100 * qs.total_positive) / qs.total_reviews)
-    : null;
-
-  const steamVerdict = qs?.review_score_desc || verdictFromPercent(steamPercent, totalReviews);
-
-  const cleanShortDesc = d?.short_description
-    ? decodeHtmlEntities(String(d.short_description).replace(/<[^>]+>/g, '')).trim()
-    : null;
 
   const reviews = includeReviews
     ? {
@@ -136,18 +122,37 @@ async function fetchSteamData(steamAppId, { includeReviews = false } = {}) {
       }
     : null;
 
+  if (!qs && !d && !(reviews && (reviews.positive.length || reviews.negative.length))) {
+    return null;
+  }
+
+  const totalReviews = typeof qs?.total_reviews === 'number'
+    ? qs.total_reviews
+    : (typeof d?.recommendations?.total === 'number' ? d.recommendations.total : null);
+
+  const steamPercent = qs?.total_reviews
+    ? Math.round((100 * qs.total_positive) / qs.total_reviews)
+    : null;
+
+  const steamVerdict = qs?.review_score_desc || verdictFromPercent(steamPercent, totalReviews);
+
+  const cleanShortDesc = d?.short_description
+    ? decodeHtmlEntities(String(d.short_description).replace(/<[^>]+>/g, '')).trim()
+    : null;
+
+  const minReqRaw = d?.pc_requirements?.minimum
+    ? decodeHtmlEntities(String(d.pc_requirements.minimum).replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '')).trim().slice(0, 900)
+    : null;
+
   return {
     steam_summary_ok: Boolean(qs),
-    steam_details_ok: Boolean(d),
     steam_percent: steamPercent,
     steam_count: totalReviews,
     steam_verdict: steamVerdict,
     steam_short_desc: cleanShortDesc,
     metacritic_score: typeof d?.metacritic?.score === 'number' ? d.metacritic.score : null,
     metacritic_url: typeof d?.metacritic?.url === 'string' ? d.metacritic.url : null,
-    pc_requirements_min: d?.pc_requirements?.minimum
-      ? decodeHtmlEntities(String(d.pc_requirements.minimum).replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '')).trim().slice(0, 900)
-      : null,
+    pc_requirements_min: minReqRaw,
     reviews,
   };
 }
@@ -225,4 +230,5 @@ module.exports = {
   fetchOpenCritic,
   summarizeReviews,
   cleanSteamText,
+  verdictFromPercent,
 };

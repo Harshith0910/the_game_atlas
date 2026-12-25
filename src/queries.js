@@ -4,12 +4,12 @@ const { normalizeSearchTitle } = require('./db');
 
 // 6 balanced dark red/blue nebula hubs for the Galaxy view
 const GALAXY_HUBS = [
-  { key: 'open-world', label: 'Open World & Crime', x: -560, y: -230, color: '#b3132b' },
-  { key: 'rpg', label: 'RPG & Fantasy', x: 0, y: -390, color: '#1746a2' },
-  { key: 'shooter', label: 'Shooter & Sci-Fi', x: 560, y: -210, color: '#d0243d' },
-  { key: 'action-adventure', label: 'Action-Adventure', x: -340, y: 290, color: '#2563c9' },
-  { key: 'horror', label: 'Horror & Thriller', x: 380, y: 290, color: '#8f1336' },
-  { key: 'narrative', label: 'Narrative & Mystery', x: 0, y: 40, color: '#1e3a8a' },
+  { key: 'open-world', label: 'Open World & Crime', x: -620, y: -290, color: '#ff4d63' },
+  { key: 'rpg', label: 'RPG & Fantasy', x: 0, y: -470, color: '#4f8ef7' },
+  { key: 'shooter', label: 'Shooter & Sci-Fi', x: 620, y: -290, color: '#f43f5e' },
+  { key: 'action-adventure', label: 'Action-Adventure', x: -540, y: 320, color: '#60a5fa' },
+  { key: 'horror', label: 'Horror & Thriller', x: 540, y: 320, color: '#e11d48' },
+  { key: 'narrative', label: 'Narrative & Mystery', x: 0, y: 440, color: '#6ea8ff' },
 ];
 
 function ensurePhase2Tables(db) {
@@ -38,19 +38,25 @@ function resolvePlaytime(row) {
   let note = null;
 
   // Inverted submission (main > 100% by more than 15%)
+// Inverted submission (main > 100% by more than 15%)
   if (main && comp && main > comp * 1.15) {
-    if (normal && normal <= comp) {
+    if (normal && normal <= comp && normal <= 250) {
       displayMain = normal;
       note = 'IGDB rushed time appeared inverted; showing normal playthrough time.';
     } else {
       displayMain = null;
       note = 'IGDB rushed time appeared inverted and was hidden — check HowLongToBeat.';
     }
-  } else if (main && main > 250 && (!normal || normal < 80)) {
+  } else if (main && main > 250) {
     displayMain = normal && normal < 200 ? normal : null;
     note = 'IGDB rushed time looked like an outlier — check HowLongToBeat.';
   } else if (row.has_multiplayer && main && main >= 80 && normal && main > normal * 1.3) {
     note = 'Playtime may include multiplayer hours.';
+  }
+
+  if (comp && comp > 900) {
+    display100 = null;
+    note = note || 'IGDB 100% completion time looked like an outlier — check HowLongToBeat.';
   }
 
   return {
@@ -352,17 +358,17 @@ function listGames(db, params) {
   const yearMin = Math.max(1970, Number(params.get('year_min')) || 2000);
   const yearMax = Math.min(currentYear + 2, Number(params.get('year_max')) || currentYear);
 
-  const minReviewsParam = params.get('min_reviews');
-  const minReviews = minReviewsParam !== null && minReviewsParam !== ''
+const minReviewsParam = params.get('min_reviews');
+  const sortKey = String(params.get('sort') || 'popular').toLowerCase(); 
+  const effectiveMinReviews = minReviewsParam !== null && minReviewsParam !== ''
     ? Math.max(0, Number(minReviewsParam) || 0)
-    : (showAll ? 0 : 10);
+    : (showAll ? 0 : (sortKey === 'rating' || sortKey === 'highest_rated' ? 50 : 10));
 
   const maxHours = params.get('max_hours') ? Number(params.get('max_hours')) : null;
   const hasSteam = params.get('has_steam') === '1';
   const genres = listCsvParam(params.get('genres'));
   const tags = listCsvParam(params.get('tags'));
   const franchiseSlug = String(params.get('franchise') || '').trim().toLowerCase();
-  const sortKey = String(params.get('sort') || 'popular').toLowerCase();
 
   const limit = Math.min(100, Math.max(1, Number(params.get('limit')) || 24));
   const page = Math.max(1, Number(params.get('page')) || 1);
@@ -373,6 +379,19 @@ function listGames(db, params) {
 
   if (storyOnly) {
     where.push('g.is_story_focused = 1');
+  }
+  if (effectiveMinReviews > 0) {
+    where.push('COALESCE(g.igdb_total_rating_count, 0) >= ?');
+    args.push(effectiveMinReviews);
+  }
+  if (!showAll && (sortKey === 'rating' || sortKey === 'highest_rated')) {
+    where.push(`(
+      g.igdb_total_rating IS NOT NULL
+      OR g.igdb_rating IS NOT NULL
+      OR cs.steam_percent IS NOT NULL
+      OR cs.opencritic_score IS NOT NULL
+      OR cs.metacritic_score IS NOT NULL
+    )`);
   }
   if (minReviews > 0) {
     where.push('g.igdb_total_rating_count >= ?');
@@ -436,11 +455,20 @@ function listGames(db, params) {
   } else if (qNorm) {
     orderSql = 'ORDER BY CASE WHEN g.search_title = ? THEN 0 WHEN g.search_title LIKE ? THEN 1 ELSE 2 END, g.igdb_total_rating_count DESC';
     orderArgs.push(qNorm, `${qNorm}%`);
+  } else if (sortKey === 'shortest') {
+    orderSql = 'ORDER BY CASE WHEN g.playtime_main_hrs IS NULL OR g.playtime_main_hrs > 500 THEN 1 ELSE 0 END, g.playtime_main_hrs ASC, g.igdb_total_rating_count DESC';
+  } else if (sortKey === 'longest') {
+    orderSql = 'ORDER BY CASE WHEN g.playtime_main_hrs IS NULL OR g.playtime_main_hrs > 500 THEN 1 ELSE 0 END, g.playtime_main_hrs DESC, g.igdb_total_rating_count DESC';
   } else {
     orderSql = 'ORDER BY g.igdb_total_rating_count DESC, COALESCE(g.igdb_total_rating, g.igdb_rating, 0) DESC';
   }
 
-  const total = db.prepare(`SELECT COUNT(*) AS c FROM games g ${whereSql}`).get(...args).c;
+  const total = db.prepare(`
+    SELECT COUNT(*) AS c
+    FROM games g
+    LEFT JOIN cached_scores cs ON cs.game_id = g.id
+    ${whereSql}
+  `).get(...args).c;
 
   const rows = db.prepare(`
     SELECT
@@ -491,7 +519,7 @@ function listGames(db, params) {
       q: qRaw || null,
       year_min: yearMin,
       year_max: yearMax,
-      min_reviews: minReviews,
+      min_reviews: effectiveMinReviews,
       story_only: storyOnly,
       show_all: showAll,
       genres,

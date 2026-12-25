@@ -44,11 +44,10 @@ function isFresh(isoStr, ttlMs) {
 }
 
 async function enrichScoresIfNeeded(row, { forceRefresh = false } = {}) {
-  // Keep 14-day TTL only once steam_percent is populated; if appreviews failed/blocked
-  // while appdetails succeeded, retry after 24h instead of hammering Steam on every click.
+  const hasSteamCache = row.steam_percent != null || row.steam_count != null;
   const needsSteam = Boolean(row.steam_app_id) && (
     forceRefresh ||
-    !isFresh(row.steam_checked_at, row.steam_percent != null ? STEAM_TTL_MS : STEAM_RETRY_MS)
+    !isFresh(row.steam_checked_at, hasSteamCache ? STEAM_TTL_MS : STEAM_RETRY_MS)
   );
 
   const hasOcKey = Boolean(process.env.OPENCRITIC_API_KEY);
@@ -57,7 +56,8 @@ async function enrichScoresIfNeeded(row, { forceRefresh = false } = {}) {
     !isFresh(row.opencritic_checked_at, OC_TTL_MS)
   );
 
-  // Written Steam reviews are intentionally skipped; Steam card shows ratings count + verdict.
+  // Written Steam reviews are disabled by default (ratings count + verdict only),
+  // so skip Gemini review summarization unless written reviews are re-enabled.
   const needsGemini = false;
 
   if (!needsSteam && !needsOc && !needsGemini) return row;
@@ -91,9 +91,10 @@ async function enrichScoresIfNeeded(row, { forceRefresh = false } = {}) {
         : Promise.resolve(null),
     ]);
 
-    if (needsSteam && steamRes && (steamRes.steam_summary_ok || steamRes.steam_details_ok)) {
-      patch.steam_checked_at = now;
-      // Preserve previously cached values if a partial refresh misses one endpoint.
+    if (needsSteam && steamRes) {
+      // Only lock steam_checked_at when query_summary actually returned valid JSON;
+      // still save Metacritic / appdetails fallback count immediately without locking out retries.
+      if (steamRes.steam_summary_ok) patch.steam_checked_at = now;
       patch.steam_percent = steamRes.steam_percent ?? row.steam_percent ?? null;
       patch.steam_count = steamRes.steam_count ?? row.steam_count ?? null;
       patch.steam_verdict = steamRes.steam_verdict ?? row.steam_verdict ?? null;
@@ -101,6 +102,10 @@ async function enrichScoresIfNeeded(row, { forceRefresh = false } = {}) {
       patch.metacritic_score = steamRes.metacritic_score ?? row.metacritic_score ?? null;
       patch.metacritic_url = steamRes.metacritic_url ?? row.metacritic_url ?? null;
       patch.pc_requirements_min = steamRes.pc_requirements_min ?? row.pc_requirements_min ?? null;
+      if (steamRes.reviews) {
+        latestReviews = steamRes.reviews;
+        patch.reviews_json = JSON.stringify(steamRes.reviews);
+      }
     }
 
     if (needsOc) {
@@ -243,7 +248,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 404, { error: 'API route not found' });
     }
 
-    // Override any stale browser-cached /favicon.ico on localhost:3000 with the Game Atlas globe SVG
+    // Serve Game Atlas globe icon directly for /favicon.ico to replace stale localhost cache
     if (p === '/favicon.ico') {
       const iconPath = path.join(PUBLIC_DIR, 'logos', 'atlas.svg');
       if (fs.existsSync(iconPath)) {
@@ -251,7 +256,6 @@ const server = http.createServer(async (req, res) => {
           'content-type': 'image/svg+xml; charset=utf-8',
           'cache-control': 'no-store',
         });
-        if (req.method === 'HEAD') { res.end(); return; }
         fs.createReadStream(iconPath).pipe(res);
         return;
       }
@@ -269,12 +273,12 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, '127.0.0.1', () => {
   const h = getHealth(db);
-  console.log(`\n=== Game Atlas API Server (Phase 2) ===`);
+  console.log(`\n=== Game Atlas API Server (Patched) ===`);
   console.log(`URL        : http://localhost:${PORT}`);
   console.log(`Catalog    : ${h.database.total_games.toLocaleString()} games (${h.database.story_games.toLocaleString()} story-focused, ${h.database.galaxy_games} galaxy featured)`);
-  console.log(`Steam/Meta : ready (no key required)`);
+  console.log(`Steam/Meta : ready (ratings count + verdict mode, no key required)`);
   console.log(`OpenCritic : ${h.integrations.opencritic_configured ? 'key loaded (lazy-cached)' : 'not configured (optional)'}`);
-  console.log(`Gemini AI  : ${h.integrations.gemini_configured ? `key loaded (${h.integrations.gemini_model})` : 'not configured (optional)'}`);
+  console.log(`Gemini AI  : disabled for Steam review scraping (ratings-only mode)`);
   console.log(`Stop       : press Ctrl + C\n`);
 });
 
