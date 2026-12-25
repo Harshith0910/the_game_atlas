@@ -46,7 +46,7 @@ function isFresh(isoStr, ttlMs) {
 async function enrichScoresIfNeeded(row, { forceRefresh = false } = {}) {
   const needsSteam = Boolean(row.steam_app_id) && (
     forceRefresh ||
-    !isFresh(row.steam_checked_at, row.steam_percent != null ? STEAM_TTL_MS : STEAM_RETRY_MS)
+    !isFresh(row.steam_checked_at, (row.steam_percent != null || row.steam_count != null) ? STEAM_TTL_MS : STEAM_RETRY_MS)
   );
 
   const hasOcKey = Boolean(process.env.OPENCRITIC_API_KEY);
@@ -79,7 +79,7 @@ async function enrichScoresIfNeeded(row, { forceRefresh = false } = {}) {
 
     const [steamRes, ocRes] = await Promise.all([
       needsSteam
-        ? fetchSteamData(row.steam_app_id, { includeReviews: true }).catch((e) => {
+        ? fetchSteamData(row.steam_app_id, { includeReviews: false }).catch((e) => {
           console.warn(`[Steam] ${row.title} (${row.steam_app_id}): ${e.message}`);
           return null;
         })
@@ -93,7 +93,7 @@ async function enrichScoresIfNeeded(row, { forceRefresh = false } = {}) {
     ]);
 
     if (needsSteam && steamRes) {
-      patch.steam_checked_at = now;
+      if (steamRes.steam_summary_ok) patch.steam_checked_at = now;
       patch.steam_percent = steamRes.steam_percent;
       patch.steam_count = steamRes.steam_count;
       patch.steam_verdict = steamRes.steam_verdict;
@@ -101,11 +101,6 @@ async function enrichScoresIfNeeded(row, { forceRefresh = false } = {}) {
       patch.metacritic_score = steamRes.metacritic_score;
       patch.metacritic_url = steamRes.metacritic_url;
       patch.pc_requirements_min = steamRes.pc_requirements_min;
-
-      if (steamRes.reviews) {
-        latestReviews = steamRes.reviews;
-        patch.reviews_json = JSON.stringify(steamRes.reviews);
-      }
     }
 
     if (needsOc) {
@@ -248,6 +243,17 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 404, { error: 'API route not found' });
     }
 
+    if (p === '/favicon.ico') {
+      const iconPath = path.join(PUBLIC_DIR, 'logos', 'atlas.svg');
+      if (fs.existsSync(iconPath)) {
+        res.writeHead(200, {
+          'content-type': 'image/svg+xml; charset=utf-8',
+          'cache-control': 'no-store',
+        });
+        fs.createReadStream(iconPath).pipe(res);
+        return;
+      }
+    }
     if (serveStatic(res, p)) return;
 
     res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
