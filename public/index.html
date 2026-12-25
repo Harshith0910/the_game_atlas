@@ -3263,53 +3263,47 @@
           }
 
           // Draw star nodes (lazy-draw cover art only when zoomed in or hovered)
-          const showCovers = cam.scale >= 1.55;
-          for (const n of gData.nodes) {
-            const p = worldToScreen(n.wx, n.wy);
-            if (p.x < -60 || p.x > gW + 60 || p.y < -60 || p.y > gH + 60) continue;
+          const showCovers = cam.scale >= POSTER_ZOOM_AT;
+for (let idx = 0; idx < gData.nodes.length; idx++) {
+  const n = gData.nodes[idx];
+  const p = worldToScreen(n.wx, n.wy);
+  if (p.x < -120 || p.x > gW + 120 || p.y < -120 || p.y > gH + 120) continue;
 
-            const isHov = n === hoveredNode;
-            const isConn = connectedSlugs.has(n.slug);
-            const hubMatch = !selectedHub || n.hubKey === selectedHub;
-            const alpha = isHov ? 1 : (hoveredNode ? (isConn ? 0.96 : 0.22) : (hubMatch ? 0.94 : 0.22));
-            const pulse = 1 + (reducedMotion ? 0 : Math.sin(frameT * 1.9 + n.phase) * 0.08);
-            const rr = n.r * Math.min(1.55, Math.max(0.75, cam.scale)) * pulse * (isHov ? 1.48 : 1);
-
-            // Soft outer glow halo (no expensive shadowBlur)
-            const halo = gCtx.createRadialGradient(p.x, p.y, rr * 0.2, p.x, p.y, rr * (isHov ? 3.2 : 2.3));
-            halo.addColorStop(0, hexToRgba(n.color, 0.58 * alpha));
-            halo.addColorStop(1, 'rgba(0,0,0,0)');
-            gCtx.fillStyle = halo;
-            gCtx.beginPath();
-            drawStarNode(gCtx, p.x, p.y, n.r * Math.min(1.4, Math.max(0.75, cam.scale)), isHov, idx % 2 === 1);
-            gCtx.fill();
+  const isHov = n === hoveredNode;
+  const isConn = connectedSlugs.has(n.slug);
+  const hubMatch = !selectedHub || n.hubKey === selectedHub;
+  const alpha = isHov ? 1 : (hoveredNode ? (isConn ? 0.96 : 0.22) : (hubMatch ? 0.94 : 0.22));
+  const pulse = 1 + (reducedMotion ? 0 : Math.sin(frameT * 1.9 + n.phase) * 0.08);
+  const rr = n.r * Math.min(1.55, Math.max(0.75, cam.scale)) * pulse * (isHov ? 1.48 : 1);
 
             if ((showCovers || isHov) && n.cover) {
-              const img = getLazyCover(n.cover);
-              if (img) {
-                const tr = Math.max(rr, isHov ? 22 : 16);
-                gCtx.save();
-                gCtx.globalAlpha = alpha;
-                gCtx.beginPath();
-                gCtx.arc(p.x, p.y, tr, 0, Math.PI * 2);
-                gCtx.clip();
-                gCtx.drawImage(img, p.x - tr, p.y - tr * 1.15, tr * 2, tr * 2.4);
-                gCtx.restore();
-                gCtx.strokeStyle = isHov ? '#fff' : hexToRgba(n.color, 0.85 * alpha);
-                gCtx.lineWidth = isHov ? 2.4 : 1.5;
-                gCtx.beginPath();
-                gCtx.arc(p.x, p.y, tr, 0, Math.PI * 2);
-                gCtx.stroke();
-              } else {
-                gCtx.fillStyle = `rgba(255,255,255,${alpha})`;
-                gCtx.beginPath(); gCtx.arc(p.x, p.y, rr, 0, Math.PI * 2); gCtx.fill();
-              }
+            const img = getLazyCover(n.cover);
+            if (img) {
+              const { w, h } = getPosterSize(cam.scale, n.r);
+              gCtx.save();
+              gCtx.globalAlpha = alpha;
+              gCtx.beginPath();
+              gCtx.roundRect(p.x - w / 2, p.y - h / 2, w, h, 8);
+              gCtx.clip();
+              gCtx.drawImage(img, p.x - w / 2, p.y - h / 2, w, h);
+              gCtx.restore();
+              gCtx.strokeStyle = isHov ? '#fff' : hexToRgba(n.color, 0.85 * alpha);
+              gCtx.lineWidth = isHov ? 2.2 : 1.4;
+              gCtx.beginPath();
+              gCtx.roundRect(p.x - w / 2, p.y - h / 2, w, h, 8);
+              gCtx.stroke();
             } else {
-              gCtx.fillStyle = hexToRgba(n.color, alpha);
-              gCtx.beginPath(); gCtx.arc(p.x, p.y, rr, 0, Math.PI * 2); gCtx.fill();
-              gCtx.fillStyle = `rgba(255,255,255,${0.86 * alpha})`;
-              gCtx.beginPath(); gCtx.arc(p.x, p.y, rr * 0.48, 0, Math.PI * 2); gCtx.fill();
+              gCtx.save();
+              gCtx.globalAlpha = alpha;
+              drawStarNode(gCtx, p.x, p.y, rr, isHov, idx % 2 === 1);
+              gCtx.restore();
             }
+          } else {
+            gCtx.save();
+            gCtx.globalAlpha = alpha;
+            drawStarNode(gCtx, p.x, p.y, rr, isHov, idx % 2 === 1);
+            gCtx.restore();
+          }
 
             // Labels when zoomed in or hovered/connected
             if (isHov || (cam.scale >= 1.45 && n.r >= 8.2 && hubMatch) || (isConn && hoveredNode)) {
@@ -3397,7 +3391,7 @@
       gCanvas.addEventListener('wheel', (e) => {
         e.preventDefault();
         const factor = e.deltaY < 0 ? 1.18 : 0.85;
-        const next = Math.max(0.45, Math.min(3.4, cam.tScale * factor));
+        const next = Math.max(0.45, Math.min(MAX_ZOOM, cam.tScale * factor));
         const before = screenToWorld(e.clientX, e.clientY);
         cam.tScale = next;
         cam.tx = before.x - (e.clientX - gW / 2) / next;
@@ -3879,8 +3873,6 @@
 
         const metaParts = [g.releaseDate || g.year, g.developer, g.publisher && g.publisher !== g.developer ? g.publisher : '', g.hasMp ? 'Single-Player + MP' : 'Single-Player'].filter(Boolean);
         const maxH = Math.max(g.hours.main || 0, g.hours.full || 0, 1);
-        const mainPct = g.hours.main ? Math.max(6, Math.round((g.hours.main / maxH) * 100)) : 0;
-        const fullPct = g.hours.full ? Math.max(6, Math.round((g.hours.full / maxH) * 100)) : 0;
 
         const steamSub = [g.steam.verdict, g.steam.count !== null ? `${fmtInt(g.steam.count)} reviews` : null].filter(Boolean).join(' • ') || (g.steamAppId ? 'Live score unavailable yet' : 'Not listed on Steam');
         const hasReviews = g.reviews.positive.length > 0 || g.reviews.negative.length > 0;
@@ -3908,23 +3900,11 @@
         </div>
       </div>
 
-      <!-- Time to Beat (strictly 2 bars: Main Story & 100%) -->
-      <div class="m-sec">
-        <div class="m-sec-title"><span>Time to Beat</span><a href="${esc(g.hltbUrl)}" target="_blank" rel="noopener" style="color:var(--cobalt-bright);letter-spacing:0.04em;text-transform:none">Verify on HLTB ↗</a></div>
-        <div class="playtime-card">
-          <div class="pt-row">
-            <div class="pt-label">Main Story</div>
-            <div class="pt-bar-bg"><div class="pt-bar-fill main" data-w="${mainPct}"></div></div>
-            <div class="pt-val">${esc(fmtHrs(g.hours.main))}</div>
-          </div>
-          <div class="pt-row">
-            <div class="pt-label">100% Completion</div>
-            <div class="pt-bar-bg"><div class="pt-bar-fill full" data-w="${fullPct}"></div></div>
-            <div class="pt-val">${esc(fmtHrs(g.hours.full))}</div>
-          </div>
-          ${g.hours.warn ? `<div class="pt-warn"><span>⚠ ${esc(g.hours.warn)}</span><a href="${esc(g.hltbUrl)}" target="_blank" rel="noopener" style="text-decoration:underline">Open HLTB ↗</a></div>` : ''}
-        </div>
-      </div>
+      <!-- Time to Beat (interactive dial timers) -->
+    <div class="m-sec">
+      <div class="m-sec-title"><span>Time to Beat</span></div>
+      ${renderPlaytimeTimers(g.hours.main, g.hours.full, g.hltbUrl, g.hours.warn)}
+    </div>
 
       <!-- Big Three Liquid-Glass Rating Cards (Steam -> OpenCritic -> Metacritic) -->
       <div class="m-sec">
